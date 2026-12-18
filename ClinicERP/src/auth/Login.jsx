@@ -1,11 +1,9 @@
-import { useState, useEffect, useContext } from "react"
+import { useState, useEffect, useRef, useContext } from "react"
 import { useNavigate } from "react-router-dom"
 import { AuthContext } from "./AuthContext"
 
-const HORIZONTAL_VIDEO_URL =
-  "https://drive.google.com/file/d/1-L0VsWAJ_ypHIbJtTGzvMxzqdy6a5agR/preview"
-const VERTICAL_VIDEO_URL =
-  "https://drive.google.com/file/d/1q1YmlUuTbzVQH_5sOBJeYeZy4yJ57sYj/preview"
+const HORIZONTAL_VIDEO_URL = "/Horizontal%20New%20Born%20Camel.mp4"
+const VERTICAL_VIDEO_URL = "/Vertical%20New%20Born%20Camel.mp4"
 
 const TRANSLATIONS = {
   en: {
@@ -22,7 +20,6 @@ const TRANSLATIONS = {
     callBtn: "📞 Call Now",
     emailBtn: "✉️ Email Us",
     serverError: "Server error, try again",
-    videoTitle: "ClinicERP Preview Video",
   },
   ar: {
     dir: "rtl",
@@ -38,16 +35,14 @@ const TRANSLATIONS = {
     callBtn: "📞 اتصل الآن",
     emailBtn: "✉️ راسلنا عبر البريد",
     serverError: "خطأ في الخادم، حاول مرة أخرى",
-    videoTitle: "فيديو تعريفي لنظام ClinicERP",
   },
 }
 
 function getBrowserLang() {
   const browserLangs = navigator.languages || [navigator.language || "en"]
-  const isArabic = browserLangs.some((lang) =>
-    lang.toLowerCase().startsWith("ar")
-  )
-  return isArabic ? "ar" : "en"
+  return browserLangs.some((lang) => lang.toLowerCase().startsWith("ar"))
+    ? "ar"
+    : "en"
 }
 
 function Login() {
@@ -55,8 +50,9 @@ function Login() {
   const [password, setPassword] = useState("")
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768)
   const [lang] = useState(getBrowserLang)
+  const videoRef = useRef(null)
 
-  const { setUser } = useContext(AuthContext)
+  const { setUser } = useContext(AuthContext) // we’ll store user on success
   const navigate = useNavigate()
   const t = TRANSLATIONS[lang]
 
@@ -68,6 +64,16 @@ function Login() {
     mediaQuery.addEventListener("change", handleChange)
     return () => mediaQuery.removeEventListener("change", handleChange)
   }, [])
+
+  const handleVideoEnded = () => {
+    const video = videoRef.current
+    if (video) {
+      video.pause()
+      if (Number.isFinite(video.duration)) {
+        video.currentTime = video.duration
+      }
+    }
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -82,11 +88,11 @@ function Login() {
       const data = await res.json()
 
       if (res.ok) {
-        setUser(data.user)
+        setUser(data.user)               // store logged-in user
         localStorage.setItem("user", JSON.stringify(data.user))
-        navigate("/")
+        navigate("/")                     // redirect to home
       } else {
-        alert(data.message)
+        alert(data.message)              // show backend error
       }
     } catch (err) {
       console.error(err)
@@ -98,77 +104,137 @@ function Login() {
     <div
       dir={t.dir}
       style={{
+        position: "relative",
         display: "flex",
-        flexWrap: "wrap",
         justifyContent: "center",
         alignItems: "center",
-        gap: "30px",
         minHeight: "100vh",
+        width: "100%",
         padding: "24px",
         boxSizing: "border-box",
+        overflow: "hidden",
+        backgroundColor: "#0f172a",
       }}
     >
-      {/* --- VIDEO SECTION (Desktop: Horizontal | Mobile: Vertical) --- */}
+      {/* --- LAYER 0: FULL-SCREEN BACKGROUND VIDEO (Plays once, pauses on last frame) --- */}
+      <video
+        ref={videoRef}
+        key={isMobile ? "mobile" : "desktop"}
+        src={isMobile ? VERTICAL_VIDEO_URL : HORIZONTAL_VIDEO_URL}
+        autoPlay
+        muted
+        playsInline
+        preload="auto"
+        onEnded={handleVideoEnded}
+        style={{
+          position: "fixed",
+          top: "50%",
+          left: "50%",
+          minWidth: "100vw",
+          minHeight: "100vh",
+          width: "auto",
+          height: "auto",
+          transform: "translate(-50%, -50%)",
+          objectFit: "cover",
+          zIndex: 0,
+          pointerEvents: "none",
+        }}
+      />
+
+      {/* --- LAYER 1: DARK OVERLAY (Keeps text readable over video) --- */}
       <div
         style={{
-          width: "100%",
-          maxWidth: isMobile ? "340px" : "640px",
-          aspectRatio: isMobile ? "9 / 16" : "16 / 9",
-          borderRadius: "10px",
-          overflow: "hidden",
-          boxShadow: "0 4px 16px rgba(0,0,0,0.12)",
-          backgroundColor: "#000",
+          position: "fixed",
+          inset: 0,
+          zIndex: 1,
+          background:
+            "linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.52) 50%, rgba(2, 6, 23, 0.78) 100%)",
+          pointerEvents: "none",
         }}
-      >
-        <iframe
-          src={isMobile ? VERTICAL_VIDEO_URL : HORIZONTAL_VIDEO_URL}
-          title={t.videoTitle}
-          width="100%"
-          height="100%"
-          style={{ border: "none", display: "block" }}
-          allow="autoplay; encrypted-media; fullscreen"
-          allowFullScreen
-        />
-      </div>
+      />
 
-      {/* --- LOGIN & MARKETING SECTION --- */}
+      {/* --- LAYER 2: GLASSMORPHISM LOGIN & MARKETING CARD --- */}
       <form
         onSubmit={handleSubmit}
         style={{
+          position: "relative",
+          zIndex: 2,
           display: "flex",
           flexDirection: "column",
           width: "100%",
-          maxWidth: "320px",
+          maxWidth: "340px",
+          padding: "28px 24px",
+          borderRadius: "16px",
+          backgroundColor: "rgba(15, 23, 42, 0.68)",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          border: "1px solid rgba(255, 255, 255, 0.16)",
+          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.45)",
+          boxSizing: "border-box",
+          color: "#f8fafc",
         }}
       >
-        <h2>{t.heading}</h2>
+        <h2
+          style={{
+            margin: "0 0 18px 0",
+            textAlign: "center",
+            fontSize: "1.45rem",
+            fontWeight: "700",
+            color: "#ffffff",
+          }}
+        >
+          {t.heading}
+        </h2>
         <input
           type="text"
           placeholder={t.usernamePlaceholder}
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          style={{ marginBottom: "10px", padding: "10px" }}
+          style={{
+            marginBottom: "10px",
+            padding: "11px 12px",
+            borderRadius: "8px",
+            border: "1px solid rgba(255, 255, 255, 0.22)",
+            backgroundColor: "rgba(255, 255, 255, 0.1)",
+            color: "#ffffff",
+            outline: "none",
+            fontSize: "0.95rem",
+          }}
         />
         <input
           type="password"
           placeholder={t.passwordPlaceholder}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          style={{ marginBottom: "10px", padding: "10px" }}
+          style={{
+            marginBottom: "14px",
+            padding: "11px 12px",
+            borderRadius: "8px",
+            border: "1px solid rgba(255, 255, 255, 0.22)",
+            backgroundColor: "rgba(255, 255, 255, 0.1)",
+            color: "#ffffff",
+            outline: "none",
+            fontSize: "0.95rem",
+          }}
         />
         <button
           type="submit"
           style={{
-            padding: "10px",
-            backgroundColor: "#1e293b",
-            color: "white",
+            padding: "11px",
+            borderRadius: "8px",
+            backgroundColor: "#38bdf8",
+            color: "#0f172a",
+            fontWeight: "700",
+            fontSize: "0.95rem",
             cursor: "pointer",
+            border: "none",
+            boxShadow: "0 4px 14px rgba(56, 189, 248, 0.35)",
           }}
         >
           {t.loginBtn}
         </button>
 
-        {/* SUBSCRIBE BUTTON */}
+        {/* NEW SUBSCRIBE BUTTON - EXACT MATCH */}
         <a
           href="https://fekrasolutions.github.io/Remote-Virtual-Assistance/subscription.html"
           target="_blank"
@@ -177,12 +243,15 @@ function Login() {
             display: "block",
             textAlign: "center",
             marginTop: "10px",
-            padding: "10px",
-            backgroundColor: "#1e293b",
-            color: "white",
+            padding: "11px",
+            borderRadius: "8px",
+            backgroundColor: "rgba(255, 255, 255, 0.12)",
+            color: "#f8fafc",
+            fontWeight: "600",
+            fontSize: "0.95rem",
             cursor: "pointer",
             textDecoration: "none",
-            border: "none",
+            border: "1px solid rgba(255, 255, 255, 0.22)",
           }}
         >
           {t.subscribeBtn}
@@ -191,10 +260,10 @@ function Login() {
         {/* --- MARKETING SECTION --- */}
         <div
           style={{
-            marginTop: "30px",
+            marginTop: "22px",
             display: "flex",
             flexDirection: "column",
-            gap: "15px",
+            gap: "12px",
           }}
         >
           {/* 1. WATCH APP TEST BUTTON */}
@@ -205,44 +274,40 @@ function Login() {
             style={{
               display: "block",
               textAlign: "center",
-              padding: "12px",
-              backgroundColor: "#f0f0f0",
-              color: "#333",
+              padding: "10px",
+              backgroundColor: "rgba(255, 255, 255, 0.08)",
+              color: "#e2e8f0",
               textDecoration: "none",
-              borderRadius: "5px",
+              borderRadius: "8px",
               fontWeight: "500",
-              border: "1px solid #ccc",
+              fontSize: "0.9rem",
+              border: "1px solid rgba(255, 255, 255, 0.18)",
             }}
           >
             {t.watchTestBtn}
           </a>
 
-          {/* 2. BOOK A DEMO NOW */}
+          {/* 2. BOOK A DEMO NOW (PREMIUM BUTTON) */}
           <div
             style={{
-              marginTop: "10px",
-              padding: "20px",
-              border: "2px solid #FFD700",
-              borderRadius: "10px",
-              backgroundColor: "#fffcf0",
+              marginTop: "6px",
+              padding: "16px",
+              border: "1px solid rgba(250, 204, 21, 0.65)",
+              borderRadius: "12px",
+              background:
+                "linear-gradient(145deg, rgba(250, 204, 21, 0.16), rgba(15, 23, 42, 0.55))",
               textAlign: "center",
             }}
           >
-            <h3 style={{ margin: "0 0 10px 0", color: "#856404" }}>
+            <h3 style={{ margin: "0 0 6px 0", color: "#fde047", fontSize: "1.05rem" }}>
               {t.demoHeading}
             </h3>
-            <p style={{ fontSize: "0.9rem", marginBottom: "15px" }}>
+            <p style={{ fontSize: "0.85rem", margin: "0 0 12px 0", color: "#e2e8f0" }}>
               {t.demoSubtext}
             </p>
 
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "10px",
-              }}
-            >
-              {/* WhatsApp */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {/* WhatsApp - THE "VIP" CONTACT */}
               <a
                 href="https://wa.me/201060469453"
                 target="_blank"
@@ -250,30 +315,31 @@ function Login() {
                 style={{
                   backgroundColor: "#25D366",
                   color: "white",
-                  padding: "12px",
-                  borderRadius: "5px",
+                  padding: "11px",
+                  borderRadius: "8px",
                   textDecoration: "none",
                   fontWeight: "bold",
-                  boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
+                  boxShadow: "0 4px 12px rgba(37, 211, 102, 0.35)",
                 }}
               >
                 {t.whatsappBtn}
               </a>
 
-              {/* Call & Email */}
+              {/* Call & Email - Simple Links */}
               <div
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
                   fontSize: "0.85rem",
+                  padding: "0 4px",
                 }}
               >
-                <a href="tel:00201060469453" style={{ color: "#007bff" }}>
+                <a href="tel:00201060469453" style={{ color: "#7dd3fc", textDecoration: "none" }}>
                   {t.callBtn}
                 </a>
                 <a
                   href="mailto:fekrabusinesssolutions@gmail.com"
-                  style={{ color: "#007bff" }}
+                  style={{ color: "#7dd3fc", textDecoration: "none" }}
                 >
                   {t.emailBtn}
                 </a>
