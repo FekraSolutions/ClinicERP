@@ -481,3 +481,265 @@ app.post("/sessions/:userId", async (req, res) => {
     res.status(500).json({ error: "Database error while saving session" });
   }
 });
+
+// ==========================================
+// CAMEL ERP — HOTELS ROUTES
+// ==========================================
+
+// --- 1. ROOMS ---
+app.get("/hotels/rooms/:userId", async (req, res) => {
+  try {
+    const userId = parseInt(req.params.userId);
+    const rooms = await prisma.hotelRoom.findMany({
+      where: { userId },
+      orderBy: { roomNumber: "asc" },
+    });
+    res.json(rooms);
+  } catch (err) {
+    console.error("Fetch rooms error:", err);
+    res.status(500).json({ error: "Failed to fetch rooms" });
+  }
+});
+
+app.post("/hotels/rooms/:userId", async (req, res) => {
+  try {
+    const userId = parseInt(req.params.userId);
+    const { roomNumber, roomType, nightlyRate, status } = req.body;
+    const room = await prisma.hotelRoom.create({
+      data: {
+        userId,
+        roomNumber: String(roomNumber).trim(),
+        roomType: String(roomType).trim(),
+        nightlyRate: parseFloat(nightlyRate || 0),
+        status: status || "Available",
+      },
+    });
+    res.json(room);
+  } catch (err) {
+    console.error("Create room error:", err);
+    res.status(500).json({ error: "Failed to create room" });
+  }
+});
+
+app.put("/hotels/rooms/:roomId", async (req, res) => {
+  try {
+    const id = parseInt(req.params.roomId);
+    const { roomNumber, roomType, nightlyRate, status } = req.body;
+    const room = await prisma.hotelRoom.update({
+      where: { id },
+      data: {
+        ...(roomNumber !== undefined && { roomNumber: String(roomNumber).trim() }),
+        ...(roomType !== undefined && { roomType: String(roomType).trim() }),
+        ...(nightlyRate !== undefined && { nightlyRate: parseFloat(nightlyRate) }),
+        ...(status !== undefined && { status }),
+      },
+    });
+    res.json(room);
+  } catch (err) {
+    console.error("Update room error:", err);
+    res.status(500).json({ error: "Failed to update room" });
+  }
+});
+
+app.delete("/hotels/rooms/:roomId", async (req, res) => {
+  try {
+    const id = parseInt(req.params.roomId);
+    await prisma.hotelRoom.delete({ where: { id } });
+    res.json({ message: "Room deleted" });
+  } catch (err) {
+    console.error("Delete room error:", err);
+    res.status(500).json({ error: "Cannot delete room (may have existing stays)" });
+  }
+});
+
+// --- 2. STAYS (FRONT DESK & RESERVATIONS) ---
+app.get("/hotels/stays/:userId", async (req, res) => {
+  try {
+    const userId = parseInt(req.params.userId);
+    const stays = await prisma.hotelStay.findMany({
+      where: { userId },
+      include: { room: true, folioItems: true },
+      orderBy: { createdAt: "desc" },
+    });
+    res.json(stays);
+  } catch (err) {
+    console.error("Fetch stays error:", err);
+    res.status(500).json({ error: "Failed to fetch stays" });
+  }
+});
+
+app.post("/hotels/stays/:userId", async (req, res) => {
+  try {
+    const userId = parseInt(req.params.userId);
+    const data = req.body;
+
+    const checkIn = new Date(data.checkIn);
+    const checkOut = new Date(data.checkOut);
+    const diffDays = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
+    const nights = Math.max(diffDays, 1);
+
+    const nightlyRate = parseFloat(data.nightlyRate || 0);
+    const roomTotal = nights * nightlyRate;
+    const discount = parseFloat(data.discount || 0);
+    const grandTotal = Math.max(roomTotal - discount, 0);
+    const paid = parseFloat(data.paid || 0);
+    const remaining = Math.max(grandTotal - paid, 0);
+    const status = data.status || "Reserved";
+
+    const stay = await prisma.hotelStay.create({
+      data: {
+        userId,
+        roomId: parseInt(data.roomId),
+        guestName: data.guestName,
+        guestPhone: data.guestPhone || null,
+        guestIdNumber: data.guestIdNumber || null,
+        guestEmail: data.guestEmail || null,
+        checkIn,
+        checkOut,
+        nights,
+        nightlyRate,
+        roomTotal,
+        extrasTotal: 0,
+        discount,
+        grandTotal,
+        paid,
+        remaining,
+        payMethod: data.payMethod || "Cash",
+        status,
+      },
+      include: { room: true, folioItems: true },
+    });
+
+    if (status === "CheckedIn") {
+      await prisma.hotelRoom.update({
+        where: { id: stay.roomId },
+        data: { status: "Occupied" },
+      });
+    }
+
+    res.json(stay);
+  } catch (err) {
+    console.error("Create stay error:", err);
+    res.status(500).json({ error: "Failed to save stay" });
+  }
+});
+
+// Update stay status (Reserved -> CheckedIn -> CheckedOut) + sync room status
+app.put("/hotels/stays/:stayId/status", async (req, res) => {
+  try {
+    const id = parseInt(req.params.stayId);
+    const { status } = req.body;
+
+    const stay = await prisma.hotelStay.update({
+      where: { id },
+      data: { status },
+      include: { room: true, folioItems: true },
+    });
+
+    if (status === "CheckedIn") {
+      await prisma.hotelRoom.update({
+        where: { id: stay.roomId },
+        data: { status: "Occupied" },
+      });
+    } else if (status === "CheckedOut") {
+      await prisma.hotelRoom.update({
+        where: { id: stay.roomId },
+        data: { status: "Dirty" },
+      });
+    }
+
+    res.json(stay);
+  } catch (err) {
+    console.error("Update stay status error:", err);
+    res.status(500).json({ error: "Failed to update stay status" });
+  }
+});
+
+// Update stay payment or discount
+app.put("/hotels/stays/:stayId/payment", async (req, res) => {
+  try {
+    const id = parseInt(req.params.stayId);
+    const existing = await prisma.hotelStay.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ error: "Stay not found" });
+
+    const paid = req.body.paid !== undefined ? parseFloat(req.body.paid) : existing.paid;
+    const discount = req.body.discount !== undefined ? parseFloat(req.body.discount) : existing.discount;
+    const payMethod = req.body.payMethod || existing.payMethod;
+    const grandTotal = Math.max(existing.roomTotal + existing.extrasTotal - discount, 0);
+    const remaining = Math.max(grandTotal - paid, 0);
+
+    const updated = await prisma.hotelStay.update({
+      where: { id },
+      data: { paid, discount, payMethod, grandTotal, remaining },
+      include: { room: true, folioItems: true },
+    });
+    res.json(updated);
+  } catch (err) {
+    console.error("Update payment error:", err);
+    res.status(500).json({ error: "Failed to update payment" });
+  }
+});
+
+// --- 3. FOLIO ITEMS (EXTRA CHARGES) ---
+app.post("/hotels/stays/:stayId/folio", async (req, res) => {
+  try {
+    const stayId = parseInt(req.params.stayId);
+    const { userId, description, amount } = req.body;
+    const parsedAmount = parseFloat(amount || 0);
+
+    const stay = await prisma.hotelStay.findUnique({ where: { id: stayId } });
+    if (!stay) return res.status(404).json({ error: "Stay not found" });
+
+    await prisma.hotelFolioItem.create({
+      data: {
+        stayId,
+        userId: parseInt(userId || stay.userId),
+        description,
+        amount: parsedAmount,
+      },
+    });
+
+    const items = await prisma.hotelFolioItem.findMany({ where: { stayId } });
+    const extrasTotal = items.reduce((sum, item) => sum + item.amount, 0);
+    const grandTotal = Math.max(stay.roomTotal + extrasTotal - stay.discount, 0);
+    const remaining = Math.max(grandTotal - stay.paid, 0);
+
+    const updatedStay = await prisma.hotelStay.update({
+      where: { id: stayId },
+      data: { extrasTotal, grandTotal, remaining },
+      include: { room: true, folioItems: true },
+    });
+
+    res.json(updatedStay);
+  } catch (err) {
+    console.error("Add folio item error:", err);
+    res.status(500).json({ error: "Failed to add folio charge" });
+  }
+});
+
+app.delete("/hotels/folio/:itemId", async (req, res) => {
+  try {
+    const id = parseInt(req.params.itemId);
+    const item = await prisma.hotelFolioItem.findUnique({ where: { id } });
+    if (!item) return res.status(404).json({ error: "Item not found" });
+
+    await prisma.hotelFolioItem.delete({ where: { id } });
+
+    const stay = await prisma.hotelStay.findUnique({ where: { id: item.stayId } });
+    const items = await prisma.hotelFolioItem.findMany({ where: { stayId: item.stayId } });
+    const extrasTotal = items.reduce((sum, i) => sum + i.amount, 0);
+    const grandTotal = Math.max(stay.roomTotal + extrasTotal - stay.discount, 0);
+    const remaining = Math.max(grandTotal - stay.paid, 0);
+
+    const updatedStay = await prisma.hotelStay.update({
+      where: { id: item.stayId },
+      data: { extrasTotal, grandTotal, remaining },
+      include: { room: true, folioItems: true },
+    });
+
+    res.json(updatedStay);
+  } catch (err) {
+    console.error("Delete folio item error:", err);
+    res.status(500).json({ error: "Failed to delete folio charge" });
+  }
+});
