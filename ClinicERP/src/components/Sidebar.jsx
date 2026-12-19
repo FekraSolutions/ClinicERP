@@ -25,9 +25,17 @@ const sectionLabelStyle = {
   margin: "16px 0 6px 8px",
 }
 
+const NICHE_LABELS = {
+  clinic: "Clinics",
+  hotels: "Hotels",
+  schools: "Schools",
+  freelancers: "Freelancers",
+}
+
 function Sidebar() {
   const { user, logout } = useContext(AuthContext)
   const navigate = useNavigate()
+  const niche = user?.niche || "clinic"
 
   const handleLogout = () => {
     logout()
@@ -64,9 +72,12 @@ function Sidebar() {
         </div>
         {user?.username && (
           <div style={{ fontSize: "0.78rem", color: "#94a3b8", marginTop: "4px" }}>
-            Signed in as {user.username}
+            {user.username}
           </div>
         )}
+        <div style={{ fontSize: "0.72rem", color: "#38bdf8", marginTop: "2px" }}>
+          {NICHE_LABELS[niche] || "Clinics"} Workspace
+        </div>
       </div>
 
       {/* Navigation */}
@@ -76,40 +87,58 @@ function Sidebar() {
         </NavLink>
 
         {/* Hotels ERP Section */}
-        <div style={sectionLabelStyle}>Hotels ERP</div>
-        <NavLink to="/hotels/rooms" style={linkStyle}>
-          🏨 Rooms & Rates
-        </NavLink>
-        <NavLink to="/hotels/front-desk" style={linkStyle}>
-          🛎️ Front Desk
-        </NavLink>
-        <NavLink to="/hotels/housekeeping" style={linkStyle}>
-          🧹 Housekeeping
-        </NavLink>
-        <NavLink to="/hotels/folios" style={linkStyle}>
-          🧾 Folios & Invoices
-        </NavLink>
+        {niche === "hotels" && (
+          <>
+            <div style={sectionLabelStyle}>Hotels ERP</div>
+            <NavLink to="/hotels/rooms" style={linkStyle}>
+              🏨 Rooms & Rates
+            </NavLink>
+            <NavLink to="/hotels/front-desk" style={linkStyle}>
+              🛎️ Front Desk
+            </NavLink>
+            <NavLink to="/hotels/housekeeping" style={linkStyle}>
+              🧹 Housekeeping
+            </NavLink>
+            <NavLink to="/hotels/folios" style={linkStyle}>
+              🧾 Folios & Invoices
+            </NavLink>
+          </>
+        )}
 
         {/* Clinic ERP Section */}
-        <div style={sectionLabelStyle}>Clinic ERP</div>
-        <NavLink to="/database" style={linkStyle}>
-          🗂️ Database
-        </NavLink>
-        <NavLink to="/reception" style={linkStyle}>
-          🩺 Reception
-        </NavLink>
-        <NavLink to="/sessions" style={linkStyle}>
-          📅 Sessions
-        </NavLink>
-        <NavLink to="/invoices" style={linkStyle}>
-          📄 Invoices
-        </NavLink>
-        <NavLink to="/patients-files" style={linkStyle}>
-          📁 Patient Files
-        </NavLink>
-        <NavLink to="/accounts-receivables" style={linkStyle}>
-          💳 Receivables
-        </NavLink>
+        {niche === "clinic" && (
+          <>
+            <div style={sectionLabelStyle}>Clinic ERP</div>
+            <NavLink to="/database" style={linkStyle}>
+              🗂️ Database
+            </NavLink>
+            <NavLink to="/reception" style={linkStyle}>
+              🩺 Reception
+            </NavLink>
+            <NavLink to="/sessions" style={linkStyle}>
+              📅 Sessions
+            </NavLink>
+            <NavLink to="/invoices" style={linkStyle}>
+              📄 Invoices
+            </NavLink>
+            <NavLink to="/patients-files" style={linkStyle}>
+              📁 Patient Files
+            </NavLink>
+            <NavLink to="/accounts-receivables" style={linkStyle}>
+              💳 Receivables
+            </NavLink>
+          </>
+        )}
+
+        {/* Placeholder for upcoming niches */}
+        {(niche === "schools" || niche === "freelancers") && (
+          <>
+            <div style={sectionLabelStyle}>{NICHE_LABELS[niche]} ERP</div>
+            <div style={{ fontSize: "0.82rem", color: "#94a3b8", padding: "6px 12px" }}>
+              Modules coming soon.
+            </div>
+          </>
+        )}
 
         {/* Shared Finance & HR */}
         <div style={sectionLabelStyle}>Finance & HR</div>
