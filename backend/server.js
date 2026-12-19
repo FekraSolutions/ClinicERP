@@ -743,3 +743,39 @@ app.delete("/hotels/folio/:itemId", async (req, res) => {
     res.status(500).json({ error: "Failed to delete folio charge" });
   }
 });
+
+// Sign-Up route (no extra DB migration needed: stores email in `username`)
+app.post("/signup", async (req, res) => {
+  try {
+    const { email, password, niche } = req.body;
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    const allowedNiches = ["clinic", "hotels", "schools", "freelancers"];
+    const selectedNiche = allowedNiches.includes(niche) ? niche : "clinic";
+
+    if (!normalizedEmail || !password) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { username: normalizedEmail },
+    });
+
+    if (existing) {
+      return res.status(400).json({ message: "An account with this email already exists" });
+    }
+
+    const user = await prisma.user.create({
+      data: {
+        username: normalizedEmail,
+        password,
+        niche: selectedNiche,
+      },
+    });
+
+    res.status(201).json({ message: "Account created successfully", user });
+  } catch (error) {
+    console.error("Signup error:", error);
+    res.status(500).json({ message: "Signup failed" });
+  }
+});
+
