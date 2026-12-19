@@ -2,16 +2,38 @@ import { useState, useEffect, useRef, useContext } from "react"
 import { useNavigate } from "react-router-dom"
 import { AuthContext } from "./AuthContext"
 
+const API_URL = "https://clinic-erp-beta.vercel.app"
 const HORIZONTAL_VIDEO_URL = "/Horizontal%20New%20Born%20Camel.mp4"
 const VERTICAL_VIDEO_URL = "/Vertical%20New%20Born%20Camel.mp4"
+
+const NICHE_OPTIONS = {
+  en: [
+    { value: "clinic", label: "Clinics" },
+    { value: "hotels", label: "Hotels" },
+    { value: "schools", label: "Schools" },
+    { value: "freelancers", label: "Freelancers" },
+  ],
+  ar: [
+    { value: "clinic", label: "العيادات (Clinics)" },
+    { value: "hotels", label: "الفنادق (Hotels)" },
+    { value: "schools", label: "المدارس (Schools)" },
+    { value: "freelancers", label: "المستقلون (Freelancers)" },
+  ],
+}
 
 const TRANSLATIONS = {
   en: {
     dir: "ltr",
-    heading: "Login to ClinicERP",
-    usernamePlaceholder: "Username",
+    loginHeading: "Login to Camel ERP",
+    signupHeading: "Create Your Camel ERP Account",
+    loginTab: "Login",
+    signupTab: "Sign Up",
+    usernamePlaceholder: "Email or Username",
+    emailPlaceholder: "Email address",
     passwordPlaceholder: "Password",
+    nicheLabel: "Select your business type",
     loginBtn: "Login",
+    signupBtn: "Create Account",
     subscribeBtn: "Subscribe",
     watchTestBtn: "🎬 Watch App Test",
     demoHeading: "Book a Demo Now",
@@ -20,13 +42,20 @@ const TRANSLATIONS = {
     callBtn: "📞 Call Now",
     emailBtn: "✉️ Email Us",
     serverError: "Server error, try again",
+    missingFields: "Please enter your email and password.",
   },
   ar: {
     dir: "rtl",
-    heading: "تسجيل الدخول إلى ClinicERP",
-    usernamePlaceholder: "اسم المستخدم",
+    loginHeading: "تسجيل الدخول إلى Camel ERP",
+    signupHeading: "إنشاء حساب Camel ERP جديد",
+    loginTab: "تسجيل الدخول",
+    signupTab: "إنشاء حساب",
+    usernamePlaceholder: "البريد الإلكتروني أو اسم المستخدم",
+    emailPlaceholder: "البريد الإلكتروني",
     passwordPlaceholder: "كلمة المرور",
+    nicheLabel: "اختر نوع نشاطك",
     loginBtn: "تسجيل الدخول",
+    signupBtn: "إنشاء الحساب",
     subscribeBtn: "اشترك الآن",
     watchTestBtn: "🎬 شاهد تجربة التطبيق",
     demoHeading: "احجز عرضًا تجريبيًا الآن",
@@ -35,31 +64,32 @@ const TRANSLATIONS = {
     callBtn: "📞 اتصل الآن",
     emailBtn: "✉️ راسلنا عبر البريد",
     serverError: "خطأ في الخادم، حاول مرة أخرى",
+    missingFields: "يرجى إدخال البريد الإلكتروني وكلمة المرور.",
   },
 }
 
 function getBrowserLang() {
   const browserLangs = navigator.languages || [navigator.language || "en"]
-  return browserLangs.some((lang) => lang.toLowerCase().startsWith("ar"))
-    ? "ar"
-    : "en"
+  return browserLangs.some((l) => l.toLowerCase().startsWith("ar")) ? "ar" : "en"
 }
 
 function Login() {
-  const [username, setUsername] = useState("")
+  const [mode, setMode] = useState("login") // "login" | "signup"
+  const [identifier, setIdentifier] = useState("")
   const [password, setPassword] = useState("")
+  const [niche, setNiche] = useState("clinic")
+  const [submitting, setSubmitting] = useState(false)
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768)
   const [lang] = useState(getBrowserLang)
   const videoRef = useRef(null)
 
-  const { setUser } = useContext(AuthContext) // we’ll store user on success
+  const { setUser } = useContext(AuthContext)
   const navigate = useNavigate()
   const t = TRANSLATIONS[lang]
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 768px)")
     const handleChange = (e) => setIsMobile(e.matches)
-
     setIsMobile(mediaQuery.matches)
     mediaQuery.addEventListener("change", handleChange)
     return () => mediaQuery.removeEventListener("change", handleChange)
@@ -77,27 +107,52 @@ function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (!identifier.trim() || !password) {
+      return alert(t.missingFields)
+    }
 
+    setSubmitting(true)
     try {
-      const res = await fetch("https://clinic-erp-beta.vercel.app/login", {
+      const endpoint = mode === "signup" ? "/signup" : "/login"
+      const payload =
+        mode === "signup"
+          ? { email: identifier.trim(), password, niche }
+          : { username: identifier.trim(), password }
+
+      const res = await fetch(`${API_URL}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(payload),
       })
 
       const data = await res.json()
 
-      if (res.ok) {
-        setUser(data.user)               // store logged-in user
+      if (res.ok && data.user) {
+        setUser(data.user)
         localStorage.setItem("user", JSON.stringify(data.user))
-        navigate("/")                     // redirect to home
+        navigate("/")
       } else {
-        alert(data.message)              // show backend error
+        alert(data.message || data.error || t.serverError)
       }
     } catch (err) {
       console.error(err)
       alert(t.serverError)
+    } finally {
+      setSubmitting(false)
     }
+  }
+
+  const inputStyle = {
+    marginBottom: "10px",
+    padding: "11px 12px",
+    borderRadius: "8px",
+    border: "1px solid rgba(255, 255, 255, 0.22)",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    color: "#ffffff",
+    outline: "none",
+    fontSize: "0.95rem",
+    width: "100%",
+    boxSizing: "border-box",
   }
 
   return (
@@ -141,7 +196,7 @@ function Login() {
         }}
       />
 
-      {/* --- LAYER 1: DARK OVERLAY (Keeps text readable over video) --- */}
+      {/* --- LAYER 1: DARK OVERLAY --- */}
       <div
         style={{
           position: "fixed",
@@ -153,7 +208,7 @@ function Login() {
         }}
       />
 
-      {/* --- LAYER 2: GLASSMORPHISM LOGIN & MARKETING CARD --- */}
+      {/* --- LAYER 2: GLASSMORPHISM LOGIN & SIGN-UP CARD --- */}
       <form
         onSubmit={handleSubmit}
         style={{
@@ -162,7 +217,7 @@ function Login() {
           display: "flex",
           flexDirection: "column",
           width: "100%",
-          maxWidth: "340px",
+          maxWidth: "350px",
           padding: "28px 24px",
           borderRadius: "16px",
           backgroundColor: "rgba(15, 23, 42, 0.68)",
@@ -176,49 +231,113 @@ function Login() {
       >
         <h2
           style={{
-            margin: "0 0 18px 0",
+            margin: "0 0 14px 0",
             textAlign: "center",
-            fontSize: "1.45rem",
+            fontSize: "1.4rem",
             fontWeight: "700",
             color: "#ffffff",
           }}
         >
-          {t.heading}
+          {mode === "signup" ? t.signupHeading : t.loginHeading}
         </h2>
-        <input
-          type="text"
-          placeholder={t.usernamePlaceholder}
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
+
+        {/* Mode Switcher */}
+        <div
           style={{
-            marginBottom: "10px",
-            padding: "11px 12px",
-            borderRadius: "8px",
-            border: "1px solid rgba(255, 255, 255, 0.22)",
-            backgroundColor: "rgba(255, 255, 255, 0.1)",
-            color: "#ffffff",
-            outline: "none",
-            fontSize: "0.95rem",
+            display: "flex",
+            gap: "6px",
+            marginBottom: "16px",
+            padding: "4px",
+            borderRadius: "10px",
+            backgroundColor: "rgba(255, 255, 255, 0.08)",
           }}
+        >
+          <button
+            type="button"
+            onClick={() => setMode("login")}
+            style={{
+              flex: 1,
+              padding: "8px",
+              borderRadius: "7px",
+              border: "none",
+              cursor: "pointer",
+              fontWeight: "600",
+              fontSize: "0.9rem",
+              backgroundColor: mode === "login" ? "#38bdf8" : "transparent",
+              color: mode === "login" ? "#0f172a" : "#e2e8f0",
+            }}
+          >
+            {t.loginTab}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("signup")}
+            style={{
+              flex: 1,
+              padding: "8px",
+              borderRadius: "7px",
+              border: "none",
+              cursor: "pointer",
+              fontWeight: "600",
+              fontSize: "0.9rem",
+              backgroundColor: mode === "signup" ? "#38bdf8" : "transparent",
+              color: mode === "signup" ? "#0f172a" : "#e2e8f0",
+            }}
+          >
+            {t.signupTab}
+          </button>
+        </div>
+
+        <input
+          type={mode === "signup" ? "email" : "text"}
+          placeholder={mode === "signup" ? t.emailPlaceholder : t.usernamePlaceholder}
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
+          style={inputStyle}
         />
+
         <input
           type="password"
           placeholder={t.passwordPlaceholder}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          style={{
-            marginBottom: "14px",
-            padding: "11px 12px",
-            borderRadius: "8px",
-            border: "1px solid rgba(255, 255, 255, 0.22)",
-            backgroundColor: "rgba(255, 255, 255, 0.1)",
-            color: "#ffffff",
-            outline: "none",
-            fontSize: "0.95rem",
-          }}
+          style={inputStyle}
         />
+
+        {mode === "signup" && (
+          <div style={{ marginBottom: "12px" }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.82rem",
+                color: "#cbd5e1",
+                marginBottom: "6px",
+              }}
+            >
+              {t.nicheLabel}
+            </label>
+            <select
+              value={niche}
+              onChange={(e) => setNiche(e.target.value)}
+              style={{
+                ...inputStyle,
+                marginBottom: 0,
+                backgroundColor: "#1e293b",
+                cursor: "pointer",
+              }}
+            >
+              {NICHE_OPTIONS[lang].map((opt) => (
+                <option key={opt.value} value={opt.value} style={{ color: "#ffffff" }}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <button
           type="submit"
+          disabled={submitting}
           style={{
             padding: "11px",
             borderRadius: "8px",
@@ -226,15 +345,15 @@ function Login() {
             color: "#0f172a",
             fontWeight: "700",
             fontSize: "0.95rem",
-            cursor: "pointer",
+            cursor: submitting ? "wait" : "pointer",
             border: "none",
             boxShadow: "0 4px 14px rgba(56, 189, 248, 0.35)",
           }}
         >
-          {t.loginBtn}
+          {mode === "signup" ? t.signupBtn : t.loginBtn}
         </button>
 
-        {/* NEW SUBSCRIBE BUTTON - EXACT MATCH */}
+        {/* SUBSCRIBE BUTTON */}
         <a
           href="https://fekrasolutions.github.io/Remote-Virtual-Assistance/subscription.html"
           target="_blank"
@@ -260,13 +379,12 @@ function Login() {
         {/* --- MARKETING SECTION --- */}
         <div
           style={{
-            marginTop: "22px",
+            marginTop: "20px",
             display: "flex",
             flexDirection: "column",
             gap: "12px",
           }}
         >
-          {/* 1. WATCH APP TEST BUTTON */}
           <a
             href="https://youtu.be/pIg6ZAXfkQI"
             target="_blank"
@@ -287,10 +405,9 @@ function Login() {
             {t.watchTestBtn}
           </a>
 
-          {/* 2. BOOK A DEMO NOW (PREMIUM BUTTON) */}
           <div
             style={{
-              marginTop: "6px",
+              marginTop: "4px",
               padding: "16px",
               border: "1px solid rgba(250, 204, 21, 0.65)",
               borderRadius: "12px",
@@ -305,9 +422,7 @@ function Login() {
             <p style={{ fontSize: "0.85rem", margin: "0 0 12px 0", color: "#e2e8f0" }}>
               {t.demoSubtext}
             </p>
-
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {/* WhatsApp - THE "VIP" CONTACT */}
               <a
                 href="https://wa.me/201060469453"
                 target="_blank"
@@ -324,8 +439,6 @@ function Login() {
               >
                 {t.whatsappBtn}
               </a>
-
-              {/* Call & Email - Simple Links */}
               <div
                 style={{
                   display: "flex",
