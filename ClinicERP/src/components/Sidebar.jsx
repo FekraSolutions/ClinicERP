@@ -1,11 +1,33 @@
-import { Link, useNavigate } from "react-router-dom"
 import { useContext } from "react"
+import { NavLink, useNavigate } from "react-router-dom"
 import { AuthContext } from "../auth/AuthContext"
-import './Sidebar.css';
+
+const linkStyle = ({ isActive }) => ({
+  display: "flex",
+  alignItems: "center",
+  gap: "10px",
+  padding: "9px 12px",
+  borderRadius: "8px",
+  textDecoration: "none",
+  fontSize: "0.9rem",
+  fontWeight: isActive ? "600" : "500",
+  color: isActive ? "#0f172a" : "#cbd5e1",
+  backgroundColor: isActive ? "#38bdf8" : "transparent",
+  transition: "background-color 0.15s, color 0.15s",
+})
+
+const sectionLabelStyle = {
+  fontSize: "0.7rem",
+  fontWeight: "700",
+  letterSpacing: "0.08em",
+  textTransform: "uppercase",
+  color: "#64748b",
+  margin: "16px 0 6px 8px",
+}
 
 function Sidebar() {
+  const { user, logout } = useContext(AuthContext)
   const navigate = useNavigate()
-  const { logout } = useContext(AuthContext) // get logout from AuthContext
 
   const handleLogout = () => {
     logout()
@@ -13,43 +35,133 @@ function Sidebar() {
   }
 
   return (
-    <div style={{
-      width: "250px",
-      backgroundColor: "#1e293b",
-      color: "white",
-      padding: "20px"
-    }}>
-      <h2>ClinicERP</h2>
+    <aside
+      style={{
+        width: "240px",
+        minWidth: "240px",
+        height: "100vh",
+        position: "sticky",
+        top: 0,
+        backgroundColor: "#0f172a",
+        color: "#f8fafc",
+        display: "flex",
+        flexDirection: "column",
+        padding: "20px 14px",
+        boxSizing: "border-box",
+        overflowY: "auto",
+      }}
+    >
+      {/* Brand Header */}
+      <div
+        style={{
+          padding: "4px 8px 16px 8px",
+          borderBottom: "1px solid rgba(255,255,255,0.1)",
+          marginBottom: "8px",
+        }}
+      >
+        <div style={{ fontSize: "1.15rem", fontWeight: "700", color: "#fff" }}>
+          🐪 Camel ERP
+        </div>
+        {user?.username && (
+          <div style={{ fontSize: "0.78rem", color: "#94a3b8", marginTop: "4px" }}>
+            Signed in as {user.username}
+          </div>
+        )}
+      </div>
 
-      <ul style={{ listStyle: "none", padding: 0 }}>
-        <li><Link to="/" className="sidebar-link">Home</Link></li>
-  <li><Link to="/database" className="sidebar-link">Database</Link></li>
-  <li><Link to="/reception" className="sidebar-link">Reception</Link></li>
-  <li><Link to="/expenses" className="sidebar-link">Expenses</Link></li>
-  <li><Link to="/sessions" className="sidebar-link">Sessions</Link></li>
-  <li><Link to="/income-statement" className="sidebar-link">Income Statement</Link></li>
-  <li><Link to="/invoices" className="sidebar-link">Invoices</Link></li>
-  <li><Link to="/patients-files" className="sidebar-link">Patients Files</Link></li>
-  <li><Link to="/payroll" className="sidebar-link">Payroll</Link></li>
-  <li><Link to="/accounts-receivables" className="sidebar-link">Accounts Receivables</Link></li>
+      {/* Navigation */}
+      <nav style={{ display: "flex", flexDirection: "column", gap: "3px", flex: 1 }}>
+        <NavLink to="/" end style={linkStyle}>
+          🏠 Dashboard
+        </NavLink>
 
-<a 
-  href="https://fekrasolutions.github.io/Remote-Virtual-Assistance/" 
-  target="_blank" 
-  rel="noopener noreferrer"
-  className="sidebar-link" // 👈 Add the exact same class your <Link> tags are using
->
-  Learn
-</a>
+        {/* Hotels ERP Section */}
+        <div style={sectionLabelStyle}>Hotels ERP</div>
+        <NavLink to="/hotels/rooms" style={linkStyle}>
+          🏨 Rooms & Rates
+        </NavLink>
+        <NavLink to="/hotels/front-desk" style={linkStyle}>
+          🛎️ Front Desk
+        </NavLink>
+        <NavLink to="/hotels/housekeeping" style={linkStyle}>
+          🧹 Housekeeping
+        </NavLink>
+        <NavLink to="/hotels/folios" style={linkStyle}>
+          🧾 Folios & Invoices
+        </NavLink>
 
-        <li
-          onClick={handleLogout}
-          style={{ cursor: "pointer", marginTop: "20px" }}
+        {/* Clinic ERP Section */}
+        <div style={sectionLabelStyle}>Clinic ERP</div>
+        <NavLink to="/database" style={linkStyle}>
+          🗂️ Database
+        </NavLink>
+        <NavLink to="/reception" style={linkStyle}>
+          🩺 Reception
+        </NavLink>
+        <NavLink to="/sessions" style={linkStyle}>
+          📅 Sessions
+        </NavLink>
+        <NavLink to="/invoices" style={linkStyle}>
+          📄 Invoices
+        </NavLink>
+        <NavLink to="/patients-files" style={linkStyle}>
+          📁 Patient Files
+        </NavLink>
+        <NavLink to="/accounts-receivables" style={linkStyle}>
+          💳 Receivables
+        </NavLink>
+
+        {/* Shared Finance & HR */}
+        <div style={sectionLabelStyle}>Finance & HR</div>
+        <NavLink to="/expenses" style={linkStyle}>
+          💸 Expenses
+        </NavLink>
+        <NavLink to="/payroll" style={linkStyle}>
+          👥 Payroll
+        </NavLink>
+        <NavLink to="/income-statement" style={linkStyle}>
+          📊 Income Statement
+        </NavLink>
+
+        {/* External Learn Link */}
+        <div style={sectionLabelStyle}>Resources</div>
+        <a
+          href="https://fekrasolutions.github.io/Remote-Virtual-Assistance/"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            padding: "9px 12px",
+            borderRadius: "8px",
+            textDecoration: "none",
+            fontSize: "0.9rem",
+            fontWeight: "500",
+            color: "#cbd5e1",
+          }}
         >
-          Log Out
-        </li>
-      </ul>
-    </div>
+          📚 Learn
+        </a>
+      </nav>
+
+      {/* Logout Button */}
+      <button
+        onClick={handleLogout}
+        style={{
+          marginTop: "16px",
+          padding: "10px",
+          borderRadius: "8px",
+          border: "1px solid rgba(255,255,255,0.16)",
+          backgroundColor: "rgba(239, 68, 68, 0.14)",
+          color: "#fca5a5",
+          fontWeight: "600",
+          cursor: "pointer",
+        }}
+      >
+        🚪 Logout
+      </button>
+    </aside>
   )
 }
 
