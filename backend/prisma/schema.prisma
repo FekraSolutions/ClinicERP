@@ -19,6 +19,12 @@ model User {
   payrollRecords Payroll[]
   notes         PatientNote[]
   sessions  Session[]
+  
+  niche           String          @default("clinic")
+  hotelRooms      HotelRoom[]
+  hotelStays      HotelStay[]
+  hotelFolioItems HotelFolioItem[]
+
 }
 
 model DatabaseRow {
@@ -112,4 +118,55 @@ model Session {
   userId       Int      
   user         User     @relation(fields: [userId], references: [id]) // ADD THIS LINE
   createdAt    DateTime @default(now())
+}
+
+model HotelRoom {
+  id          Int         @id @default(autoincrement())
+  roomNumber  String
+  roomType    String
+  nightlyRate Float
+  status      String      @default("Available") // Available, Occupied, Dirty, Cleaning, Maintenance
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id])
+  stays       HotelStay[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model HotelStay {
+  id            Int              @id @default(autoincrement())
+  userId        Int
+  user          User             @relation(fields: [userId], references: [id])
+  roomId        Int
+  room          HotelRoom        @relation(fields: [roomId], references: [id])
+  guestName     String
+  guestPhone    String?
+  guestIdNumber String?
+  guestEmail    String?
+  checkIn       DateTime
+  checkOut      DateTime
+  nights        Int
+  nightlyRate   Float
+  roomTotal     Float
+  extrasTotal   Float            @default(0)
+  discount      Float            @default(0)
+  grandTotal    Float
+  paid          Float            @default(0)
+  remaining     Float
+  payMethod     String           @default("Cash")
+  status        String           @default("Reserved") // Reserved, CheckedIn, CheckedOut
+  folioItems    HotelFolioItem[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+}
+
+model HotelFolioItem {
+  id          Int       @id @default(autoincrement())
+  stayId      Int
+  stay        HotelStay @relation(fields: [stayId], references: [id], onDelete: Cascade)
+  description String
+  amount      Float
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id])
+  createdAt   DateTime  @default(now())
 }
