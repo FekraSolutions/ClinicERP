@@ -55,6 +55,17 @@ app.post("/login", async (req, res) => {
       return res.status(400).json({ message: "Invalid password" });
     }
 
+    const isExpired =
+  user.subscriptionEnd && new Date() > new Date(user.subscriptionEnd);
+
+if (user.subscriptionStatus !== "active" || isExpired) {
+  return res.status(403).json({
+    message:
+      "Account pending activation or subscription expired. Please subscribe or renew to continue.",
+  });
+}
+
+    
     res.json({ message: "Login successful", user });
 
   } catch (error) {
@@ -769,13 +780,14 @@ app.post("/signup", async (req, res) => {
         username: normalizedEmail,
         password,
         niche: selectedNiche,
+        subscriptionStatus: "pending",
+        subscriptionEnd: null,
       },
     });
 
-    res.status(201).json({ message: "Account created successfully", user });
-  } catch (error) {
-    console.error("Signup error:", error);
-    res.status(500).json({ message: "Signup failed" });
-  }
+res.status(201).json({
+  message:
+    "Account created! Please complete your subscription to activate access.",
+  pendingActivation: true,
 });
 
