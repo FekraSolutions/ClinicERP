@@ -775,7 +775,7 @@ app.post("/signup", async (req, res) => {
       return res.status(400).json({ message: "An account with this email already exists" });
     }
 
-    const user = await prisma.user.create({
+    await prisma.user.create({
       data: {
         username: normalizedEmail,
         password,
@@ -785,15 +785,19 @@ app.post("/signup", async (req, res) => {
       },
     });
 
-res.status(201).json({
-  message:
-    "Account created! Please complete your subscription to activate access.",
-  pendingActivation: true,
+    res.status(201).json({
+      message:
+        "Account created! Please complete your subscription to activate access.",
+      pendingActivation: true,
+    });
+  } catch (error) {
+    console.error("Signup error:", error);
+    res.status(500).json({ message: "Signup failed" });
+  }
 });
 
-
-
-    app.post("/demo-login", async (req, res) => {
+// Demo login route
+app.post("/demo-login", async (req, res) => {
   try {
     const niche = req.body?.niche === "hotels" ? "hotels" : "clinic";
     const demoUsername =
