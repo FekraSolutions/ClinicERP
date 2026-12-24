@@ -791,3 +791,25 @@ res.status(201).json({
   pendingActivation: true,
 });
 
+
+
+    app.post("/demo-login", async (req, res) => {
+  try {
+    const niche = req.body?.niche === "hotels" ? "hotels" : "clinic";
+    const demoUsername =
+      niche === "hotels" ? "demo-hotels@camelerp.com" : "demo@camelerp.com";
+
+    const user = await prisma.user.findUnique({
+      where: { username: demoUsername },
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: "Demo account not found" });
+    }
+
+    res.json({ message: "Demo login successful", user });
+  } catch (error) {
+    console.error("Demo login error:", error);
+    res.status(500).json({ message: "Demo login failed" });
+  }
+});
