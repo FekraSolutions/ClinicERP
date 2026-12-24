@@ -127,13 +127,22 @@ function Login() {
 
       const data = await res.json()
 
-      if (res.ok && data.user) {
-        setUser(data.user)
-        localStorage.setItem("user", JSON.stringify(data.user))
-        navigate("/")
-      } else {
-        alert(data.message || data.error || t.serverError)
-      }
+if (res.status === 201 && data.pendingActivation) {
+  alert(data.message)
+  window.open(
+    "https://fekrasolutions.github.io/Remote-Virtual-Assistance/subscription.html",
+    "_blank",
+    "noopener"
+  )
+  setMode("login")
+} else if (res.ok && data.user) {
+  setUser(data.user)
+  localStorage.setItem("user", JSON.stringify(data.user))
+  navigate("/")
+} else {
+  alert(data.message || data.error || t.serverError)
+}
+
     } catch (err) {
       console.error(err)
       alert(t.serverError)
