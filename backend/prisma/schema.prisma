@@ -25,6 +25,9 @@ model User {
   hotelStays      HotelStay[]
   hotelFolioItems HotelFolioItem[]
 
+  subscriptionStatus String    @default("pending") // "pending" | "active" | "expired"
+  subscriptionEnd    DateTime?                     // null = never expires (good for demo)
+
 }
 
 model DatabaseRow {
