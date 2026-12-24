@@ -79,6 +79,7 @@ function Login() {
   const [password, setPassword] = useState("")
   const [niche, setNiche] = useState("clinic")
   const [submitting, setSubmitting] = useState(false)
+    const [showDemoModal, setShowDemoModal] = useState(false)
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768)
   const [lang] = useState(getBrowserLang)
   const videoRef = useRef(null)
@@ -143,6 +144,30 @@ if (res.status === 201 && data.pendingActivation) {
   alert(data.message || data.error || t.serverError)
 }
 
+    } catch (err) {
+      console.error(err)
+      alert(t.serverError)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+  const handleDemoLogin = async (selectedNiche) => {
+    setSubmitting(true)
+    try {
+      const res = await fetch(`${API_URL}/demo-login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ niche: selectedNiche }),
+      })
+      const data = await res.json()
+      if (res.ok && data.user) {
+        setShowDemoModal(false)
+        setUser(data.user)
+        localStorage.setItem("user", JSON.stringify(data.user))
+        navigate("/")
+      } else {
+        alert(data.message || t.serverError)
+      }
     } catch (err) {
       console.error(err)
       alert(t.serverError)
@@ -362,6 +387,26 @@ if (res.status === 201 && data.pendingActivation) {
           {mode === "signup" ? t.signupBtn : t.loginBtn}
         </button>
 
+                <button
+          type="button"
+          onClick={() => setShowDemoModal(true)}
+          disabled={submitting}
+          style={{
+            marginTop: "10px",
+            padding: "11px",
+            borderRadius: "8px",
+            backgroundColor: "#22c55e",
+            color: "#0f172a",
+            fontWeight: "700",
+            fontSize: "0.95rem",
+            cursor: submitting ? "wait" : "pointer",
+            border: "none",
+          }}
+        >
+          {lang === "ar" ? "🚀 جرّب الآن (نسخة تجريبية)" : "🚀 Try Now (Live Demo)"}
+        </button>
+
+        
         {/* SUBSCRIBE BUTTON */}
         <a
           href="https://fekrasolutions.github.io/Remote-Virtual-Assistance/subscription.html"
@@ -470,6 +515,98 @@ if (res.status === 201 && data.pendingActivation) {
           </div>
         </div>
       </form>
+
+            {/* --- DEMO NICHE PICKER POP-UP --- */}
+      {showDemoModal && (
+        <div
+          onClick={() => !submitting && setShowDemoModal(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 50,
+            backgroundColor: "rgba(2, 6, 23, 0.78)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: "20px",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "320px",
+              backgroundColor: "#0f172a",
+              border: "1px solid rgba(255, 255, 255, 0.16)",
+              borderRadius: "16px",
+              padding: "24px",
+              textAlign: "center",
+              color: "#f8fafc",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.5)",
+            }}
+          >
+            <h3 style={{ margin: "0 0 18px 0", fontSize: "1.15rem" }}>
+              {lang === "ar" ? "اختر النسخة التجريبية" : "Which demo would you like to try?"}
+            </h3>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => handleDemoLogin("clinic")}
+                style={{
+                  padding: "12px",
+                  borderRadius: "8px",
+                  border: "none",
+                  backgroundColor: "#38bdf8",
+                  color: "#0f172a",
+                  fontWeight: "700",
+                  fontSize: "0.95rem",
+                  cursor: submitting ? "wait" : "pointer",
+                }}
+              >
+                {lang === "ar" ? "🏥 العيادات (Clinics)" : "🏥 Clinics"}
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => handleDemoLogin("hotels")}
+                style={{
+                  padding: "12px",
+                  borderRadius: "8px",
+                  border: "none",
+                  backgroundColor: "#22c55e",
+                  color: "#0f172a",
+                  fontWeight: "700",
+                  fontSize: "0.95rem",
+                  cursor: submitting ? "wait" : "pointer",
+                }}
+              >
+                {lang === "ar" ? "🏨 الفنادق (Hotels)" : "🏨 Hotels"}
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setShowDemoModal(false)}
+                style={{
+                  marginTop: "6px",
+                  padding: "8px",
+                  borderRadius: "8px",
+                  border: "1px solid rgba(255,255,255,0.16)",
+                  backgroundColor: "transparent",
+                  color: "#cbd5e1",
+                  cursor: "pointer",
+                }}
+              >
+                {lang === "ar" ? "إلغاء" : "Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }
